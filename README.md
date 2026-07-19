@@ -1,0 +1,85 @@
+# rename-tab
+
+A [Claude Code](https://claude.com/claude-code) skill that renames the
+[herdr](https://herdr.dev) tab an agent is running in, based on what the agent is
+currently working on.
+Labels are kept to **3 words or fewer** so they stay readable in the sidebar and
+tab bar.
+
+When you have several agents running across herdr tabs, they all default to
+generic names.
+This skill lets the agent (or you) label its own tab with a short, specific name
+like `Fix Login Bug` or `Users Pagination`, so you can tell them apart at a glance.
+
+## Requirements
+
+- [herdr](https://herdr.dev) - the agent must be running inside a herdr pane
+  (the skill reads `$HERDR_TAB_ID`, which herdr sets automatically).
+- [Claude Code](https://claude.com/claude-code) with skills enabled.
+- `bash` and `python3` (python3 is only used as a fallback to find the focused
+  tab when `$HERDR_TAB_ID` is unset).
+
+## Install
+
+Clone the repo and run the installer, which symlinks it into your Claude Code
+skills directory (`~/.claude/skills/rename-tab` by default):
+
+```bash
+git clone https://github.com/Stephen-BravoLabs/claude-rename-tab.git
+cd claude-rename-tab
+./install.sh
+```
+
+Override the target directory with `CLAUDE_SKILLS_DIR` if your skills live
+elsewhere:
+
+```bash
+CLAUDE_SKILLS_DIR=/path/to/skills ./install.sh
+```
+
+Uninstall (removes the symlink, leaves the repo alone):
+
+```bash
+./uninstall.sh
+```
+
+## Usage
+
+Inside a Claude Code session running in a herdr pane:
+
+- **Let the agent name the tab after its task:**
+
+  > /rename-tab
+
+  The agent derives a 1-3 word Title-Case label from whatever it is working on
+  and renames the tab.
+
+- **Give it an explicit name:**
+
+  > /rename-tab Fix Login Bug
+
+- **Ask in plain language:** "name this tab after what you're working on" or
+  "rename the tab to Auth Refactor" also triggers the skill.
+
+You can also run the underlying script directly:
+
+```bash
+bash ~/.claude/skills/rename-tab/rename-tab.sh Fix Login Bug
+```
+
+## How it works
+
+The script:
+
+1. Joins its arguments into a single label and trims whitespace.
+2. Enforces the 3-word limit. Words are counted after splitting on whitespace,
+   `-`, and `_`, so `Fix-Login-Bug-Now` is correctly rejected as four words.
+   Over-long labels are **rejected**, not silently truncated, so you never get a
+   mangled half-name.
+3. Resolves the current tab id from `$HERDR_TAB_ID`, falling back to the focused
+   tab reported by `herdr tab list`.
+4. Calls `herdr tab rename <tab_id> <label>`.
+
+## License
+
+MIT - see [LICENSE](LICENSE).
