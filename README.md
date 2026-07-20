@@ -37,10 +37,45 @@ elsewhere:
 CLAUDE_SKILLS_DIR=/path/to/skills ./install.sh
 ```
 
-Uninstall (removes the symlink, leaves the repo alone):
+Uninstall (removes the symlink and any installed hooks, leaves the repo alone):
 
 ```bash
 ./uninstall.sh
+```
+
+### Optional: automatic renaming
+
+Beyond the on-demand `/rename-tab` skill, the repo ships an **auto-rename layer**:
+two [hooks](https://docs.claude.com/en/docs/claude-code/hooks) that keep the tab
+label in sync without you asking.
+
+- **`UserPromptSubmit` -> `hooks/rename-tab-from-prompt.sh`** - on each prompt,
+  detaches a worker that asks a cheap model (`claude -p --model haiku`) for a
+  1-3 word label and applies it, so the tab tracks the current task.
+- **`SessionEnd` -> `hooks/rename-tab-unassign.sh`** - resets the tab to
+  `unassigned` when you end the session with `/clear`, `/logout`, or `/exit` /
+  Ctrl+D (reason `prompt_input_exit`).
+
+Because it calls a model once per prompt, it is **opt-in**. Enable it with:
+
+```bash
+./install.sh --with-hooks
+```
+
+That wires both hooks into `~/.claude/settings.local.json` (override with
+`CLAUDE_SETTINGS`). It is idempotent - re-running just repoints the entries and
+never duplicates them, and it leaves your other hooks and settings untouched.
+Restart your Claude Code session for the hooks to take effect.
+
+Every firing appends a line (`FIRE`/`RENAME`/`NOOP`/`SKIP`/`END`/`ERROR`) to
+`~/.claude/rename-tab.log` (override with `RENAME_TAB_LOG`) so the behaviour
+stays visible. A nested-session recursion guard (`RENAME_TAB_HOOK_ACTIVE`) stops
+the worker's own `claude -p` from re-firing the hooks.
+
+Remove just the hooks (keep the skill) with:
+
+```bash
+./hooks/uninstall-hooks.sh
 ```
 
 ## Usage
