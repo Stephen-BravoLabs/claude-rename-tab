@@ -67,6 +67,15 @@ That wires both hooks into `~/.claude/settings.local.json` (override with
 never duplicates them, and it leaves your other hooks and settings untouched.
 Restart your Claude Code session for the hooks to take effect.
 
+> **Scope caveat.** In some Claude Code versions, hooks in
+> `~/.claude/settings.local.json` only fire for sessions whose working directory
+> is your home directory - sessions started in other project directories (e.g.
+> git worktrees) never load them. If auto-rename works in some projects but not
+> others, wire the hooks into your **user-global** `~/.claude/settings.json`
+> instead (the same file that holds globally-applied hooks), e.g.
+> `CLAUDE_SETTINGS=~/.claude/settings.json ./hooks/install-hooks.sh`. That file
+> applies to every session regardless of directory.
+
 Every firing appends a line (`FIRE`/`RENAME`/`NOOP`/`SKIP`/`END`/`ERROR`) to
 `~/.claude/rename-tab.log` (override with `RENAME_TAB_LOG`) so the behaviour
 stays visible. A nested-session recursion guard (`RENAME_TAB_HOOK_ACTIVE`) stops
