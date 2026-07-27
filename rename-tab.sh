@@ -28,7 +28,17 @@ if [ "${#_words[@]}" -gt 3 ]; then
 fi
 
 # Resolve the tab id: prefer herdr's env var, else the currently focused tab.
+#
+# The focused-tab fallback exists for a person running this by hand inside a
+# pane. It is actively wrong for automation: a caller with no $HERDR_TAB_ID is
+# not in a tab at all, so "the focused tab" is somebody else's work. Callers that
+# must address one specific tab set RENAME_TAB_REQUIRE_TAB_ID=1 to turn it off.
 tab_id="${HERDR_TAB_ID:-}"
+if [ -z "$tab_id" ] && [ -n "${RENAME_TAB_REQUIRE_TAB_ID:-}" ]; then
+  echo "error: HERDR_TAB_ID is unset and RENAME_TAB_REQUIRE_TAB_ID is set;" >&2
+  echo "       refusing to rename the focused tab." >&2
+  exit 5
+fi
 if [ -z "$tab_id" ]; then
   tab_id=$(herdr tab list 2>/dev/null | python3 -c '
 import sys, json

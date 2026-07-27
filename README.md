@@ -81,6 +81,35 @@ Every firing appends a line (`FIRE`/`RENAME`/`NOOP`/`SKIP`/`END`/`ERROR`) to
 stays visible. A nested-session recursion guard (`RENAME_TAB_HOOK_ACTIVE`) stops
 the worker's own `claude -p` from re-firing the hooks.
 
+#### What the hooks refuse to do
+
+The hooks are installed globally, so they fire for every Claude session on the
+machine - including headless ones that are not in a herdr pane at all. Three
+guards keep that from putting a wrong name on a tab:
+
+- **No tab, no rename.** A session with no `$HERDR_TAB_ID` is not in a tab, so
+  the hooks exit rather than fall back to the focused tab. Without this, a
+  background session (a `no-mistakes` worktree run, a scheduled agent) renames
+  whichever tab you happen to be looking at. The focused-tab fallback still
+  works when *you* run `rename-tab.sh` by hand; callers can disable it with
+  `RENAME_TAB_REQUIRE_TAB_ID=1`.
+- **A failed model call changes nothing.** If `claude -p` errors or is killed by
+  the 45s timeout, the worker stops. It never treats partial output as a label.
+- **Replies are validated, not truncated.** Only a genuine 1-3 word label is
+  applied. Prose (`I need to check the...`), markdown scaffolding (` ```json `),
+  and anything with sentence punctuation is rejected and the existing name is
+  kept - a name the model got wrong is worth less than the correct one already
+  on the tab.
+
+Harness-generated prompts (task notifications and similar, which arrive as an
+XML-ish tag) are also skipped, since they are not tasks you asked for.
+
+Run the regression tests for these with:
+
+```bash
+bash tests/test-hooks.sh
+```
+
 Remove just the hooks (keep the skill) with:
 
 ```bash
@@ -121,7 +150,9 @@ The script:
    Over-long labels are **rejected**, not silently truncated, so you never get a
    mangled half-name.
 3. Resolves the current tab id from `$HERDR_TAB_ID`, falling back to the focused
-   tab reported by `herdr tab list`.
+   tab reported by `herdr tab list`. Set `RENAME_TAB_REQUIRE_TAB_ID=1` to turn
+   that fallback off and fail instead - automated callers should, so they can
+   never rename a tab that is not theirs.
 4. Calls `herdr tab rename <tab_id> <label>`.
 
 ## License

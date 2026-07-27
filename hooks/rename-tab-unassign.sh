@@ -16,10 +16,12 @@ set -uo pipefail
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$HOOK_DIR/.." && pwd)"
+# shellcheck source=_common.sh
+. "$HOOK_DIR/_common.sh"
 
-LOG="${RENAME_TAB_LOG:-$HOME/.claude/rename-tab.log}"
-mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
-log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+# Only unassign the tab we actually live in. A headless session ending outside
+# any herdr pane must not blank the name of whatever tab the user is looking at.
+require_tab_id
 
 payload="$(cat 2>/dev/null || true)"
 # SessionEnd reason: clear, logout, prompt_input_exit, resume, other, ...
@@ -33,14 +35,14 @@ reason="$(printf '%s' "$payload" | jq -r '.reason // empty' 2>/dev/null || true)
 # skip so a mismatched reason is never an invisible blind spot again.
 case "$reason" in
   clear|logout|prompt_input_exit) ;;
-  *) log "SKIP   reason=${reason:-<none>} tab=${HERDR_TAB_ID:-<unset>} (not an unassign trigger)"; exit 0 ;;
+  *) log "SKIP   reason=${reason:-<none>} tab=$HERDR_TAB_ID (not an unassign trigger)"; exit 0 ;;
 esac
 
-log "END    reason=$reason tab=${HERDR_TAB_ID:-<unset>} -> unassigned"
+log "END    reason=$reason tab=$HERDR_TAB_ID -> unassigned"
 
 # rename-tab.sh resolves the tab from $HERDR_TAB_ID and calls `herdr tab rename`.
 if bash "$REPO_DIR/rename-tab.sh" unassigned >/dev/null 2>&1; then
   log "RENAME -> \"unassigned\" (session end: $reason)"
 else
-  log "ERROR  unassign rename failed (tab=${HERDR_TAB_ID:-<unset>})"
+  log "ERROR  unassign rename failed (tab=$HERDR_TAB_ID)"
 fi
